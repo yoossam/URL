@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AccountBar, startAccountConnect } from "./account-bar";
 import { RetryingQrImage } from "./qr-image";
 import { planFolderSync, rebaseFolders, sanitizeFolders, type LinkFolder as SyncedFolder } from "@/lib/link-folders";
+import { parseUserUrl } from "@/lib/user-url";
 
 type CreateResult = {
   shortUrl: string;
@@ -1952,9 +1953,18 @@ export default function HomePage() {
               <input
                 className="field"
                 name="destination"
-                type="url"
-                placeholder="https://example.com/some/very/long/path"
+                type="text"
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="naver.com 처럼 https:// 없이 넣어도 돼요"
                 required
+                onBlur={(event) => {
+                  // http:// 없이 넣으면 칸을 떠날 때 https:// 를 붙여 보여 준다(2026-11-11). 서버도 같은 규칙으로 읽는다.
+                  const parsed = parseUserUrl(event.currentTarget.value);
+                  if (parsed && event.currentTarget.value.trim() !== parsed.toString()) event.currentTarget.value = parsed.toString();
+                }}
               />
             </label>
           ) : (
@@ -1990,10 +2000,23 @@ export default function HomePage() {
                     />
                     <input
                       className="field bundle-editor-url"
-                      type="url"
+                      type="text"
+                      inputMode="url"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
                       value={item.url}
                       required
-                      placeholder="https://..."
+                      placeholder="naver.com 처럼 넣어도 돼요"
+                      onBlur={() => {
+                        const parsed = parseUserUrl(item.url);
+                        if (!parsed) return;
+                        setBundleItems((current) =>
+                          current.map((entry, entryIndex) =>
+                            entryIndex === index ? { ...entry, url: parsed.toString() } : entry,
+                          ),
+                        );
+                      }}
                       onChange={(event) =>
                         setBundleItems((current) =>
                           current.map((entry, entryIndex) =>

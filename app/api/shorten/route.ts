@@ -9,6 +9,7 @@ import { getDeviceRateLimitKey, getRateLimitKey } from "@/lib/rate-limit";
 import { checkUrlsSafety, describeThreat } from "@/lib/safe-browsing";
 import { getBaseUrl } from "@/lib/site-url";
 import { serverError } from "@/lib/api-error";
+import { normalizeUserUrl } from "@/lib/user-url";
 
 type BundleItemPayload = {
   label?: string;
@@ -66,14 +67,18 @@ function buildBundlePayload(title: string | undefined, items: BundleItemPayload[
     }
 
     let parsed: URL;
+    const normalizedUrl = normalizeUserUrl(rawUrl); // http:// 없이 넣어도 https:// 를 붙여 읽는다(2026-11-11)
     try {
-      parsed = new URL(rawUrl);
+      parsed = new URL(normalizedUrl);
     } catch {
       return { error: `올바른 주소 형식이 아닙니다: ${rawUrl.slice(0, 80)}` } as const;
     }
 
     if (!["http:", "https:"].includes(parsed.protocol)) {
       return { error: "묶음에는 http 또는 https 주소만 넣을 수 있습니다." } as const;
+    }
+    if (normalizedUrl !== rawUrl && !parsed.hostname.includes(".")) {
+      return { error: `올바른 주소 형식이 아닙니다: ${rawUrl.slice(0, 80)}` } as const;
     }
 
     cleanItems.push({
@@ -152,8 +157,10 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: `원본 주소는 ${MAX_URL_LENGTH}자 이하여야 합니다.` }, { status: 400 });
       }
 
+      const normalizedDestination = normalizeUserUrl(destination); // http:// 없이 넣어도 https:// 를 붙여 읽는다(2026-11-11)
       try {
-        parsedUrl = new URL(destination);
+        parsedUrl = new URL(normalizedDestination);
+        if (normalizedDestination !== destination && !parsedUrl.hostname.includes(".")) throw new Error("not a web address");
       } catch {
         return NextResponse.json({ error: "올바른 주소 형식이 아닙니다." }, { status: 400 });
       }
