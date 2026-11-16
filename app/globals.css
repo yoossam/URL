@@ -1981,6 +1981,59 @@ textarea {
   justify-self: start;
 }
 
+/* 묶음 만들기의 「내 링크에서 불러오기」(2026-11-16) */
+.bundle-editor-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bundle-editor-import:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bundle-import {
+  width: min(92vw, 560px);
+  max-height: 86dvh;
+  justify-items: stretch;
+  gap: 12px;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+}
+
+.bundle-import h2 { margin: 0; font-size: 1.25rem; }
+.bundle-import-desc, .bundle-import-empty { margin: 0; color: var(--muted); line-height: 1.5; word-break: keep-all; }
+
+.bundle-import-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.bundle-import-list li + li { border-top: 1px solid var(--line); }
+
+.bundle-import-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.bundle-import-list label.is-disabled { opacity: 0.45; cursor: not-allowed; }
+.bundle-import-list input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; }
+.bundle-import-list span { display: grid; min-width: 0; gap: 2px; }
+.bundle-import-list strong { font-size: 0.95rem; overflow-wrap: anywhere; }
+.bundle-import-list small { color: var(--muted); font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bundle-import .qr-open:disabled { opacity: 0.55; cursor: not-allowed; }
+
 @media (max-width: 480px) {
   .bundle-editor-row {
     flex-wrap: wrap;

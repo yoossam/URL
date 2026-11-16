@@ -10,6 +10,7 @@ import { checkUrlsSafety, describeThreat } from "@/lib/safe-browsing";
 import { getBaseUrl } from "@/lib/site-url";
 import { serverError } from "@/lib/api-error";
 import { normalizeUserUrl } from "@/lib/user-url";
+import { BUNDLE_MAX_ITEMS, BUNDLE_MIN_ITEMS } from "@/lib/bundle-items";
 
 type BundleItemPayload = {
   label?: string;
@@ -25,8 +26,6 @@ type CreateLinkPayload = {
   bundleItems?: BundleItemPayload[];
 };
 
-const BUNDLE_MIN_ITEMS = 2;
-const BUNDLE_MAX_ITEMS = 8;
 // 2026-10-14 점검: 주소·본문 길이 상한이 없어 아주 긴 주소로 표와 재검사 작업을 키울 수 있었다.
 const MAX_URL_LENGTH = 2048;
 const MAX_BODY_BYTES = 64 * 1024;

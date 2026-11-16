@@ -6,6 +6,7 @@ import { AccountBar, startAccountConnect } from "./account-bar";
 import { RetryingQrImage } from "./qr-image";
 import { planFolderSync, rebaseFolders, sanitizeFolders, type LinkFolder as SyncedFolder } from "@/lib/link-folders";
 import { parseUserUrl } from "@/lib/user-url";
+import { addImportedItems, BUNDLE_MAX_ITEMS, importableLinks } from "@/lib/bundle-items";
 
 type CreateResult = {
   shortUrl: string;
@@ -418,6 +419,10 @@ export default function HomePage() {
   // 미분류는 종류별로 둘: "none-single"(일반 링크)·"none-bundle"(링크 묶음). 만든 폴더는 그 폴더 id.
   const [selectedFolderId, setSelectedFolderId] = useState("none-single");
   const [toastMessage, setToastMessage] = useState("");
+  // 묶음 만들기의 「내 링크에서 불러오기」 창(2026-11-16): 고른 링크의 원래 주소를 묶음 항목에 넣는다.
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [importPicked, setImportPicked] = useState<string[]>([]);
+  const [importQuery, setImportQuery] = useState("");
   const [pendingDeleteSlug, setPendingDeleteSlug] = useState<string | null>(null);
   const [isDeletingLink, setIsDeletingLink] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -771,6 +776,35 @@ export default function HomePage() {
       (a, b) => new Date(b.sortAt ?? 0).getTime() - new Date(a.sortAt ?? 0).getTime(),
     );
   }, [savedLinks, myLinks, hiddenSlugs]);
+
+  const importCandidates = useMemo(() => {
+    const query = importQuery.trim().toLowerCase();
+    return importableLinks(mergedLinks).filter((link) =>
+      !query || [link.label, link.slug, link.destination].some((text) => text?.toLowerCase().includes(query)),
+    );
+  }, [mergedLinks, importQuery]);
+  const bundleRoomLeft = BUNDLE_MAX_ITEMS - bundleItems.filter((item) => item.url.trim() || item.label.trim()).length;
+
+  function openImport() {
+    setImportPicked([]);
+    setImportQuery("");
+    setIsImportOpen(true);
+  }
+
+  function toggleImportPick(slug: string) {
+    setImportPicked((current) =>
+      current.includes(slug) ? current.filter((entry) => entry !== slug) : current.length < bundleRoomLeft ? [...current, slug] : current,
+    );
+  }
+
+  function applyImport() {
+    const picked = mergedLinks.filter((link) => importPicked.includes(link.slug));
+    const { items, added, skipped } = addImportedItems(bundleItems, picked);
+    setBundleItems(items);
+    setIsImportOpen(false);
+    const notes = [skipped.duplicate ? `이미 있는 주소 ${skipped.duplicate}개는 뺐어요` : "", skipped.overflow ? `${BUNDLE_MAX_ITEMS}개를 넘는 ${skipped.overflow}개는 넣지 못했어요` : ""].filter(Boolean);
+    setToastMessage(`${added}개를 넣었어요${notes.length ? ` · ${notes.join(" · ")}` : ""}`);
+  }
 
   const selectedManagedLink = mergedLinks.find((link) => link.slug === selectedSavedSlug) ?? null;
   const selectedIsOwner = selectedManagedLink?.isOwner !== false;
@@ -2042,17 +2076,28 @@ export default function HomePage() {
                   </div>
                 ))}
               </div>
-              {bundleItems.length < 8 ? (
+              <div className="bundle-editor-tools">
+                {bundleItems.length < BUNDLE_MAX_ITEMS ? (
+                  <button
+                    className="mini-button bundle-editor-add"
+                    type="button"
+                    onClick={() =>
+                      setBundleItems((current) => [...current, { label: "", url: "" }])
+                    }
+                  >
+                    ＋ 링크 추가 ({bundleItems.length}/{BUNDLE_MAX_ITEMS})
+                  </button>
+                ) : null}
                 <button
-                  className="mini-button bundle-editor-add"
+                  className="mini-button bundle-editor-import"
                   type="button"
-                  onClick={() =>
-                    setBundleItems((current) => [...current, { label: "", url: "" }])
-                  }
+                  disabled={bundleRoomLeft <= 0}
+                  onClick={openImport}
+                  data-bundle-import
                 >
-                  ＋ 링크 추가 ({bundleItems.length}/8)
+                  📂 내 링크에서 불러오기
                 </button>
-              ) : null}
+              </div>
             </div>
           )}
 
@@ -2471,6 +2516,62 @@ export default function HomePage() {
               <button type="button" className="qr-save" onClick={() => void chooseStorage("local")}>이 브라우저에만 저장</button>
             </div>
             <button type="button" className="storage-prompt-cancel" onClick={closeStoragePrompt}>취소</button>
+          </div>
+        </div>
+      ) : null}
+
+      {isImportOpen ? (
+        <div className="qr-overlay" role="presentation" onClick={() => setIsImportOpen(false)}>
+          <div
+            className="qr-modal bundle-import"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bundle-import-title"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => { if (event.key === "Escape") setIsImportOpen(false); }}
+          >
+            <h2 id="bundle-import-title">내 링크에서 불러오기</h2>
+            <p className="bundle-import-desc">
+              고른 링크의 <b>원래 주소</b>가 묶음에 들어가요. 원래 짧은 주소가 끝나도 묶음은 그대로예요. ({importPicked.length}/{Math.max(bundleRoomLeft, 0)}개 고름)
+            </p>
+            <input
+              className="field"
+              type="search"
+              value={importQuery}
+              placeholder="이름·주소로 찾기"
+              aria-label="내 링크 찾기"
+              autoFocus
+              onChange={(event) => setImportQuery(event.target.value)}
+            />
+            {importCandidates.length ? (
+              <ul className="bundle-import-list">
+                {importCandidates.map((link) => {
+                  const checked = importPicked.includes(link.slug);
+                  const full = !checked && importPicked.length >= bundleRoomLeft;
+                  return (
+                    <li key={link.slug}>
+                      <label className={full ? "is-disabled" : undefined}>
+                        <input type="checkbox" checked={checked} disabled={full} onChange={() => toggleImportPick(link.slug)} />
+                        <span>
+                          <strong>{link.label || `${BRAND_DOMAIN}/${link.slug}`}</strong>
+                          <small>{link.destination}</small>
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="bundle-import-empty">
+                {importQuery.trim() ? "찾는 링크가 없어요." : "불러올 수 있는 내 링크가 없어요. 끝난 링크와 묶음 링크는 보이지 않아요."}
+              </p>
+            )}
+            <div className="storage-prompt-actions">
+              <button type="button" className="qr-open" disabled={!importPicked.length} onClick={applyImport}>
+                {importPicked.length ? `${importPicked.length}개 넣기` : "넣을 링크를 골라 주세요"}
+              </button>
+            </div>
+            <button type="button" className="storage-prompt-cancel" onClick={() => setIsImportOpen(false)}>닫기</button>
           </div>
         </div>
       ) : null}
