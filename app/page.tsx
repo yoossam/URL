@@ -432,6 +432,7 @@ export default function HomePage() {
   const [transferNotice, setTransferNotice] = useState("");
   const [isTransferring, setIsTransferring] = useState(false);
   const [isTransferPanelOpen, setIsTransferPanelOpen] = useState(false);
+  const [statsTick, setStatsTick] = useState(0);
   const [stats, setStats] = useState({
     totalCount: 0,
     createdCount: 0,
@@ -1145,10 +1146,21 @@ export default function HomePage() {
 
     void loadStats();
 
+    // 오래 열어 둔 화면(교실 태블릿 등)도 돌아오면 숫자를 다시 읽는다 — 1분에 한 번까지.
+    let lastLoaded = Date.now();
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastLoaded < 60_000) return;
+      lastLoaded = Date.now();
+      void loadStats();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
     return () => {
       mounted = false;
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+    // statsTick: 주소를 새로 만들면 1 늘려 숫자를 다시 읽는다(2026-11-27 — 처음 열 때 한 번만 읽어 만들어도 숫자가 그대로였다).
+  }, [statsTick]);
 
   useEffect(() => {
     const currentSlug = result?.slug;
@@ -1431,6 +1443,7 @@ export default function HomePage() {
       }
 
       setResult(data);
+      setStatsTick((tick) => tick + 1);
       setStageSource("new");
       setStageAnnouncement(`새 짧은 주소가 만들어졌어요: ${data.displayShortUrl ?? data.shortUrl}`);
       setStageRevealTick((tick) => tick + 1);
