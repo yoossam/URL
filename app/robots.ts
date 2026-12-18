@@ -9,6 +9,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/admin", "/api"],
       },
     ],
-    sitemap: "https://샘링크.kr/sitemap.xml",
+    sitemap: "https://xn--9y2br3k43n.kr/sitemap.xml",
   };
 }
