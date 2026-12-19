@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import HomeLink from "@/app/link-missing/home-link";
 import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decodeSlugParam } from "@/lib/slug";
@@ -75,6 +76,7 @@ export default async function BundlePage({ params }: PageProps) {
         <section className="bundle-card">
           <h1 className="bundle-title">잠시 후 다시 열어 주세요</h1>
           <p className="bundle-empty">없는 주소를 너무 많이 열어서 잠깐 쉬고 있어요. 몇 분 뒤에 다시 시도해 주세요.</p>
+          <HomeLink />
         </section>
       </main>
     );
@@ -86,6 +88,7 @@ export default async function BundlePage({ params }: PageProps) {
         <section className="bundle-card">
           <h1 className="bundle-title">링크를 찾을 수 없습니다</h1>
           <p className="bundle-empty">주소가 잘못되었거나 만료된 링크 묶음입니다.</p>
+          <HomeLink />
         </section>
       </main>
     );

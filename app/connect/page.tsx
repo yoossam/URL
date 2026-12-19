@@ -15,7 +15,7 @@ export default function ConnectPage() {
     const state = params.get("state") ?? "";
     window.history.replaceState(null, "", "/connect");
     if (!ticket) {
-      setMessage("연결 정보가 없습니다. 쌤링크 첫 화면에서 다시 눌러 주세요.");
+      setMessage("연결 정보가 없습니다. 샘링크 첫 화면에서 다시 눌러 주세요.");
       setDone(true);
       return;
     }
@@ -32,9 +32,9 @@ export default function ConnectPage() {
   return (
     <main className="shell">
       <section className="panel" style={{ maxWidth: 520, margin: "60px auto", textAlign: "center", display: "grid", gap: 16 }}>
-        <h1 style={{ margin: 0, fontSize: "1.3rem" }}>쌤링크 계정 연결</h1>
+        <h1 style={{ margin: 0, fontSize: "1.3rem" }}>샘링크 계정 연결</h1>
         <p style={{ margin: 0 }} role="status">{message}</p>
-        {done ? <a href="/" className="account-bar-action" style={{ justifySelf: "center" }}>쌤링크로 돌아가기</a> : null}
+        {done ? <a href="/" className="account-bar-action" style={{ justifySelf: "center" }}>샘링크로 돌아가기</a> : null}
       </section>
     </main>
   );
