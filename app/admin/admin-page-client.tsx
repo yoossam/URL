@@ -105,6 +105,7 @@ export default function AdminPage() {
   const [session, setSession] = useState<AdminSession | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [links, setLinks] = useState<AdminLink[]>([]);
   const [createdCount, setCreatedCount] = useState(0);
   const [todayCreated, setTodayCreated] = useState(0);
@@ -219,15 +220,25 @@ export default function AdminPage() {
     setAuthError("");
     setMessage("");
 
-    const response = await fetch("/api/admin/login", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email, password }),
-    });
-
-    const data = (await response.json()) as { error?: string; email?: string };
+    // 2026-12-19 점검(화면 #7): 누르는 동안 단추를 막고, 연결이 끊기면 알린다
+    setIsLoggingIn(true);
+    let response: Response;
+    let data: { error?: string; email?: string };
+    try {
+      response = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email, password }),
+      });
+      data = (await response.json().catch(() => ({}))) as { error?: string; email?: string };
+    } catch {
+      setAuthError("인터넷 연결을 확인한 뒤 다시 시도해 주세요.");
+      return;
+    } finally {
+      setIsLoggingIn(false);
+    }
     if (!response.ok || !data.email) {
       setAuthError(data.error ?? "로그인에 실패했습니다.");
       return;
@@ -461,8 +472,8 @@ export default function AdminPage() {
               />
             </label>
 
-            <button className="submit" type="submit">
-              로그인
+            <button className="submit" type="submit" disabled={isLoggingIn} aria-busy={isLoggingIn}>
+              {isLoggingIn ? "로그인 중…" : "로그인"}
             </button>
           </form>
 
@@ -602,6 +613,7 @@ export default function AdminPage() {
             className="field"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            aria-label="링크 검색"
             placeholder="slug, 원본 주소, 만든 사람 검색"
           />
           <div className="admin-toolbar-meta">
@@ -656,6 +668,7 @@ export default function AdminPage() {
                         <input
                           type="checkbox"
                           checked={rowSelected}
+                          aria-label={`${link.slug} 선택`}
                           onChange={() => toggleSelected(link.id)}
                         />
                       </td>

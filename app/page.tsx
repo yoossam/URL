@@ -4,6 +4,7 @@ import Image from "next/image";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AccountBar, startAccountConnect } from "./account-bar";
 import { RetryingQrImage } from "./qr-image";
+import { useDialogFocus } from "./use-dialog-focus";
 import { planFolderSync, rebaseFolders, sanitizeFolders, type LinkFolder as SyncedFolder } from "@/lib/link-folders";
 import { parseUserUrl } from "@/lib/user-url";
 import { addImportedItems, BUNDLE_MAX_ITEMS, importableLinks } from "@/lib/bundle-items";
@@ -365,6 +366,10 @@ export default function HomePage() {
   const pendingForm = useRef<HTMLFormElement | null>(null);
   const isSubmitGateBusy = useRef(false);
   const storagePromptRef = useRef<HTMLDivElement | null>(null);
+  const qrModalRef = useRef<HTMLDivElement | null>(null);
+  const savedLinkModalRef = useRef<HTMLDivElement | null>(null);
+  const savedQrModalRef = useRef<HTMLDivElement | null>(null);
+  const importModalRef = useRef<HTMLDivElement | null>(null);
   // 이 브라우저(기기)로는 서버가 찾을 수 없다고 답한 링크. 목록에서 지우지 않고 표시만 한다.
   const [unavailableSlugs, setUnavailableSlugs] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1081,6 +1086,11 @@ export default function HomePage() {
     return `/api/qr?size=1200&margin=20&data=${encodeURIComponent(selectedSavedUrl)}`;
   }, [selectedSavedUrl]);
 
+  useDialogFocus(isQrOpen && Boolean(resultUrl), qrModalRef);
+  useDialogFocus(Boolean(selectedSavedLink), savedLinkModalRef);
+  useDialogFocus(Boolean(selectedSavedLink) && isSavedQrOpen, savedQrModalRef);
+  useDialogFocus(isImportOpen, importModalRef);
+
   useEffect(() => {
     if (!isQrOpen) return;
 
@@ -1577,12 +1587,20 @@ export default function HomePage() {
 
   async function saveLabel(slug: string) {
     const label = labelDraft.trim().slice(0, 40);
-    const response = await fetch("/api/my-links/label", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slug, label }),
-    });
-    const data = (await response.json()) as { error?: string };
+    // 2026-12-19 점검(화면 #7): 연결이 끊겨도 아무 말 없이 멈추지 않게
+    let response: Response;
+    let data: { error?: string };
+    try {
+      response = await fetch("/api/my-links/label", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug, label }),
+      });
+      data = (await response.json().catch(() => ({}))) as { error?: string };
+    } catch {
+      setExtendNotice("인터넷 연결을 확인한 뒤 다시 저장해 주세요.");
+      return;
+    }
     if (!response.ok) {
       setExtendNotice(data.error ?? "별명을 저장하지 못했습니다.");
       return;
@@ -1936,6 +1954,7 @@ export default function HomePage() {
 
         <section className="hero-overview">
           <header className="brand-bar">
+            <h1 className="brand-heading">
             <Image
               className="brand-logo"
               src="/samlink-logo.svg?v=2"
@@ -1944,6 +1963,8 @@ export default function HomePage() {
               height={92}
               priority
             />
+            <span className="stage-sr-status">샘링크 — 수업용 짧은 주소와 QR 코드</span>
+            </h1>
           </header>
 
           <aside className="feature-brief" aria-label="샘링크 기능 안내">
@@ -1958,15 +1979,15 @@ export default function HomePage() {
 
         <div className="col-side">
         <nav className="main-mode-tabs" aria-label="샘링크 기능 선택">
-          <button className={createMode === "single" ? "is-active" : ""} type="button" onClick={() => setCreateMode("single")}>
+          <button className={createMode === "single" ? "is-active" : ""} type="button" aria-pressed={createMode === "single"} onClick={() => setCreateMode("single")}>
             <span className="mode-tab-title">🔗 일반 링크</span>
             <span className="mode-tab-desc">주소 1개를 짧게</span>
           </button>
-          <button className={createMode === "bundle" ? "is-active" : ""} type="button" onClick={() => setCreateMode("bundle")}>
+          <button className={createMode === "bundle" ? "is-active" : ""} type="button" aria-pressed={createMode === "bundle"} onClick={() => setCreateMode("bundle")}>
             <span className="mode-tab-title">🗂️ 링크 묶음</span>
             <span className="mode-tab-desc">여러 주소를 하나로</span>
           </button>
-          <button className={createMode === "manage" ? "is-active" : ""} type="button" onClick={() => setCreateMode("manage")}>
+          <button className={createMode === "manage" ? "is-active" : ""} type="button" aria-pressed={createMode === "manage"} onClick={() => setCreateMode("manage")}>
             <span className="mode-tab-title">📁 링크 관리</span>
             <span className="mode-tab-desc">만든 링크 보기·정리</span>
           </button>
@@ -2024,6 +2045,7 @@ export default function HomePage() {
                 className="field"
                 type="text"
                 value={bundleTitle}
+                aria-label="묶음 제목"
                 maxLength={60}
                 placeholder="묶음 제목 (예: 월요일 3교시 과학)"
                 onChange={(event) => setBundleTitle(event.target.value)}
@@ -2035,6 +2057,7 @@ export default function HomePage() {
                       className="field bundle-editor-label"
                       type="text"
                       value={item.label}
+                      aria-label={`${index + 1}번째 링크 이름`}
                       maxLength={40}
                       placeholder={`이름 (예: 활동지 ${index + 1})`}
                       onChange={(event) =>
@@ -2053,6 +2076,7 @@ export default function HomePage() {
                       autoCorrect="off"
                       spellCheck={false}
                       value={item.url}
+                      aria-label={`${index + 1}번째 링크 주소`}
                       required
                       placeholder="naver.com 처럼 넣어도 돼요"
                       onBlur={() => {
@@ -2536,6 +2560,7 @@ export default function HomePage() {
       {isImportOpen ? (
         <div className="qr-overlay" role="presentation" onClick={() => setIsImportOpen(false)}>
           <div
+            ref={importModalRef}
             className="qr-modal bundle-import"
             role="dialog"
             aria-modal="true"
@@ -2602,6 +2627,7 @@ export default function HomePage() {
       {isQrOpen && resultUrl ? (
         <div className="qr-overlay" role="presentation" onClick={() => setIsQrOpen(false)}>
           <div
+            ref={qrModalRef}
             className="qr-modal"
             role="dialog"
             aria-modal="true"
@@ -2669,7 +2695,7 @@ export default function HomePage() {
                 }}
                 title="PPT, 한글, 다른 웹사이트 등 어떤 화면을 열어도 항상 화면 가장 위에 떠 있습니다."
               >
-                🖥️ 항상 위에 (AOT)
+                🖥️ 항상 위에
               </button>
               <button
                 className="mini-button"
@@ -2690,6 +2716,7 @@ export default function HomePage() {
       {selectedSavedLink ? (
         <div className="qr-overlay" role="presentation" onClick={() => setSelectedSavedSlug(null)}>
           <div
+            ref={savedLinkModalRef}
             className="qr-modal saved-link-modal"
             role="dialog"
             aria-modal="true"
@@ -2836,7 +2863,7 @@ export default function HomePage() {
                   }}
                   title="PPT, 한글, 다른 프로그램 등 어떤 화면 위에든 항상 상단에 띄웁니다."
                 >
-                  🖥️ 항상 위에 (AOT)
+                  🖥️ 항상 위에
                 </button>
                 <button
                   className="mini-button"
@@ -2888,7 +2915,7 @@ export default function HomePage() {
             </div>
             {pendingDeleteSlug === selectedSavedLink.slug ? (
               <div className="inline-delete-confirm" role="alert">
-                <span>{selectedIsOwner ? "이 링크를 DB에서도 완전히 삭제할까요? 삭제 후에는 복구할 수 없으며 같은 주소를 다시 만들 수 있습니다." : "복사해 온 링크를 이 기기의 관리 목록에서 제거할까요? 원본 링크와 다른 기기에는 영향이 없습니다."}</span>
+                <span>{selectedIsOwner ? "이 링크를 완전히 삭제할까요? 삭제 후에는 복구할 수 없으며 같은 주소를 다시 만들 수 있습니다." : "복사해 온 링크를 이 기기의 관리 목록에서 제거할까요? 원본 링크와 다른 기기에는 영향이 없습니다."}</span>
                 <div>
                   <button className="mini-button" type="button" disabled={isDeletingLink} onClick={() => setPendingDeleteSlug(null)}>
                     취소
@@ -2907,6 +2934,7 @@ export default function HomePage() {
       {selectedSavedLink && isSavedQrOpen ? (
         <div className="qr-overlay" role="presentation" onClick={() => setIsSavedQrOpen(false)}>
           <div
+            ref={savedQrModalRef}
             className="qr-modal"
             role="dialog"
             aria-modal="true"
