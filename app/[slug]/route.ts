@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { linkErrorResponse } from "@/lib/html-accept";
 import { decodeSlugParam } from "@/lib/slug";
 import { lookupLinkGuarded } from "@/lib/link-lookup";
 import {
@@ -25,22 +26,8 @@ export async function GET(request: Request, context: RouteContext) {
   // 없는 주소를 IP별로 세서 찍어 보기를 막는다(2026-10-10, lib/link-lookup.ts).
   const lookup = await lookupLinkGuarded(admin, request, slug);
 
-  if (lookup.status === "blocked") {
-    return NextResponse.json(
-      { error: "없는 주소를 너무 많이 열었어요. 잠시 후 다시 시도해 주세요." },
-      { status: 429, headers: { "Retry-After": String(lookup.retryAfterSeconds) } },
-    );
-  }
-
-  if (lookup.status === "unavailable") {
-    return NextResponse.json(
-      { error: "잠시 후 다시 시도해 주세요." },
-      { status: 503, headers: { "Retry-After": String(lookup.retryAfterSeconds) } },
-    );
-  }
-
-  if (lookup.status === "missing") {
-    return NextResponse.json({ error: "링크를 찾을 수 없습니다." }, { status: 404 });
+  if (lookup.status !== "found") {
+    return linkErrorResponse(request.headers.get("accept"), lookup);
   }
 
   const data = lookup.link;
