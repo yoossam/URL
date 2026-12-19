@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { domainToUnicode } from "node:url";
+import { toDisplayUrl } from "@/lib/display-url";
 import { setDeviceCookie } from "@/lib/device-cookie";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getBaseUrl } from "@/lib/site-url";
@@ -7,21 +7,6 @@ import { getAccessibleLinkIds, getAccountAccess } from "@/lib/link-ownership";
 import { getViewer } from "@/lib/account-session";
 import { serverError } from "@/lib/api-error";
 
-function toDisplayUrl(shortUrl: string) {
-  try {
-    const parsed = new URL(shortUrl);
-    const unicodeHost = domainToUnicode(parsed.hostname) || parsed.hostname;
-    let pathname = parsed.pathname;
-    try {
-      pathname = decodeURIComponent(pathname);
-    } catch {
-      // 인코딩 해제가 안 되면 원본 경로를 그대로 보여줍니다.
-    }
-    return `${parsed.protocol}//${unicodeHost}${parsed.port ? `:${parsed.port}` : ""}${pathname}${parsed.search}${parsed.hash}`;
-  } catch {
-    return shortUrl;
-  }
-}
 
 export async function GET(request: NextRequest) {
   try {

@@ -45,7 +45,8 @@ export async function POST(request: Request) {
 
     const dayUtc = new Date().toISOString().slice(0, 10);
 
-    await admin
+    // 2026-12-19 점검: 기록이 실패해도 ok:true 로 답하던 것 — 실패면 다른 실패와 같은 꼴로
+    const { error: visitError } = await admin
       .from("page_visits")
       .upsert(
         {
@@ -55,6 +56,10 @@ export async function POST(request: Request) {
         },
         { onConflict: "visitor_hash,path,day_utc", ignoreDuplicates: true },
       );
+
+    if (visitError) {
+      return NextResponse.json({ ok: false }, { status: 200 });
+    }
 
     const response = NextResponse.json({ ok: true });
     if (visitor.needsCookie) {

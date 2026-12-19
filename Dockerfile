@@ -36,4 +36,6 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack 
 
 ENV HOSTNAME=0.0.0.0
 EXPOSE 3000
+# 2026-12-19 점검: compose 의 user: node 와 같게 — 이미지만 따로 돌려도 root 로 뜨지 않게
+USER node
 CMD ["node", "server.js"]
