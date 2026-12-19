@@ -2888,3 +2888,26 @@ summary:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
   .list-collapse-toggle { min-height: 44px; padding: 0 16px; }
   .drag-close-btn { width: 44px; height: 44px; }
 }
+
+/* 2026-12-19 수업 활용: 떠 있는 QR 잠시 가리기 · 기기 옮기기 코드 가리기 */
+.drag-hide-btn {
+  flex: none; min-height: 28px; margin-right: 6px; padding: 0 10px;
+  border: 1px solid rgba(79, 108, 251, 0.28); border-radius: 999px;
+  background: #fff; color: #214ad8; font: inherit; font-size: 0.75rem; font-weight: 800; cursor: pointer;
+}
+.drag-hide-btn[aria-pressed="true"] { background: #214ad8; color: #fff; }
+.floating-qr-hidden {
+  display: grid; gap: 6px; justify-items: center; width: 100%; padding: 28px 14px;
+  border: 0; border-radius: 0 0 16px 16px; background: #f1f5ff; color: #334155;
+  font: inherit; text-align: center; cursor: pointer; word-break: keep-all;
+}
+.floating-qr-hidden > span:first-child { font-size: 2rem; }
+.floating-qr-hidden strong { font-size: 0.95rem; color: #16203a; }
+.floating-qr-hidden span:last-child { font-size: 0.75rem; color: #55627d; line-height: 1.4; }
+.link-transfer-reveal {
+  min-height: 32px; padding: 0 10px; border: 1px solid rgba(79, 108, 251, 0.3); border-radius: 8px;
+  background: #fff; color: #214ad8; font: inherit; font-size: 0.78rem; font-weight: 800; cursor: pointer;
+}
+@media (max-width: 640px) {
+  .drag-hide-btn, .link-transfer-reveal { min-height: 44px; }
+}

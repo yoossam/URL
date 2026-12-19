@@ -68,6 +68,7 @@ const LAST_RESULT_KEY = "samlink-last-result";
 // 연결 안 된 브라우저에서 '이 브라우저에만'을 고른 적이 있으면 다시 묻지 않는다(결과 칸 안내는 계속 보인다).
 const LOCAL_ONLY_KEY = "samlink-local-only-ok";
 const RECENT_LINK_LIMIT = 3;
+const TRANSFER_CODE_SHOW_SECONDS = 30;
 const MY_LINKS_KEY = "samlink-my-links";
 const MAX_SAVED_LINKS = 30;
 const LINK_FOLDERS_OWNER_KEY = "samlink-link-folders-owner";
@@ -433,6 +434,8 @@ export default function HomePage() {
   const [deleteError, setDeleteError] = useState("");
   const [transferCode, setTransferCode] = useState("");
   const [transferCodeExpiresAt, setTransferCodeExpiresAt] = useState("");
+  // 🔒 6자리 코드는 가려 두고 누를 때만 30초 보임(2026-12-19 선생님: 교실 TV 에 띄운 채 만들어도 학생에게 안 보이게)
+  const [isTransferCodeShown, setIsTransferCodeShown] = useState(false);
   const [transferInput, setTransferInput] = useState("");
   const [transferNotice, setTransferNotice] = useState("");
   const [isTransferring, setIsTransferring] = useState(false);
@@ -517,6 +520,8 @@ export default function HomePage() {
   // 📌 QR Code Floating Pin Mode State & Logic
   // ==========================================
   const [pinnedQrUrl, setPinnedQrUrl] = useState<string | null>(null);
+  // 🙈 잠시 가리기(2026-12-19 선생님): 풀이를 설명할 때 QR·주소를 가렸다가 같은 자리에서 다시 보이기
+  const [isPinnedHidden, setIsPinnedHidden] = useState(false);
   const [pinnedSlug, setPinnedSlug] = useState<string | null>(null);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -579,7 +584,24 @@ export default function HomePage() {
         liveCount.dataset.liveCount = "true";
         liveCount.style.cssText = "font-size:11px;font-weight:800;color:#15803d;flex-shrink:0;";
         liveCount.textContent = "👥 최근 5분 접속 확인 중...";
-        card.append(title, imageBox, label, liveCount);
+        // 🙈 잠시 가리기: QR·주소만 가리고 창은 그대로(다시 누르면 같은 자리에)
+        const hideButton = pipWindow.document.createElement("button");
+        hideButton.type = "button";
+        hideButton.style.cssText = "flex-shrink:0;min-height:32px;padding:0 12px;border:1px solid rgba(79,108,251,0.3);border-radius:8px;background:#fff;color:#214ad8;font:inherit;font-size:12px;font-weight:800;cursor:pointer;";
+        const hiddenNote = pipWindow.document.createElement("div");
+        hiddenNote.style.cssText = "flex:1;display:none;align-items:center;justify-content:center;text-align:center;font-size:13px;font-weight:800;color:#55627d;";
+        hiddenNote.textContent = "🙈 QR을 잠시 가렸어요";
+        const setPipHidden = (hidden: boolean) => {
+          imageBox.style.display = hidden ? "none" : "flex";
+          label.style.visibility = hidden ? "hidden" : "visible";
+          hiddenNote.style.display = hidden ? "flex" : "none";
+          hideButton.textContent = hidden ? "👀 보이기" : "🙈 가리기";
+          hideButton.setAttribute("aria-pressed", String(hidden));
+        };
+        let pipHidden = false;
+        hideButton.addEventListener("click", () => { pipHidden = !pipHidden; setPipHidden(pipHidden); });
+        setPipHidden(false);
+        card.append(title, imageBox, hiddenNote, label, liveCount, hideButton);
         container.appendChild(card);
         pipWindow.document.body.appendChild(container);
 
@@ -621,6 +643,7 @@ export default function HomePage() {
 
   const handlePinQr = (url: string, slug: string) => {
     setPinnedQrUrl(url);
+    setIsPinnedHidden(false);
     setPinnedSlug(slug);
     
     // Position at top-right by default based on current window width
@@ -1090,6 +1113,12 @@ export default function HomePage() {
   useDialogFocus(Boolean(selectedSavedLink), savedLinkModalRef);
   useDialogFocus(Boolean(selectedSavedLink) && isSavedQrOpen, savedQrModalRef);
   useDialogFocus(isImportOpen, importModalRef);
+
+  useEffect(() => {
+    if (!isTransferCodeShown) return;
+    const timer = window.setTimeout(() => setIsTransferCodeShown(false), TRANSFER_CODE_SHOW_SECONDS * 1000);
+    return () => window.clearTimeout(timer);
+  }, [isTransferCodeShown]);
 
   useEffect(() => {
     if (!isQrOpen) return;
@@ -1635,6 +1664,7 @@ export default function HomePage() {
       const data = (await response.json()) as { code?: string; expiresAt?: string; linkCount?: number; folderCount?: number; error?: string };
       if (!response.ok || !data.code) throw new Error(data.error ?? "이전 코드를 만들지 못했습니다.");
       setTransferCode(data.code);
+      setIsTransferCodeShown(false);
       setTransferCodeExpiresAt(data.expiresAt ?? "");
       setTransferNotice(`${data.linkCount ?? 0}개 링크와 ${data.folderCount ?? 0}개 폴더를 옮길 준비가 됐습니다.`);
     } catch (caught) {
@@ -2499,7 +2529,10 @@ export default function HomePage() {
             <button type="button" onClick={createTransferCode} disabled={isTransferring}>6자리 코드 만들기</button>
             {transferCode ? (
               <div className="link-transfer-code">
-                <strong>{transferCode}</strong>
+                <strong aria-label={isTransferCodeShown ? `코드 ${transferCode}` : "가려진 코드"}>{isTransferCodeShown ? transferCode : "●●●●●●"}</strong>
+                <button type="button" className="link-transfer-reveal" onClick={() => setIsTransferCodeShown((shown) => !shown)} aria-pressed={isTransferCodeShown}>
+                  {isTransferCodeShown ? "가리기" : `코드 보기 (${TRANSFER_CODE_SHOW_SECONDS}초)`}
+                </button>
                 <span>{transferCodeExpiresAt ? `${formatDateTime(transferCodeExpiresAt)}까지 · 1회 사용` : "10분간 유효"}</span>
               </div>
             ) : null}
@@ -3000,6 +3033,15 @@ export default function HomePage() {
             </div>
             <span className="drag-title">📌 QR 고정 플로팅</span>
             <button
+              type="button"
+              className="drag-hide-btn"
+              onClick={() => setIsPinnedHidden((hidden) => !hidden)}
+              aria-pressed={isPinnedHidden}
+              title={isPinnedHidden ? "QR 다시 보이기" : "QR 잠시 가리기"}
+            >
+              {isPinnedHidden ? "👀 보이기" : "🙈 가리기"}
+            </button>
+            <button
               className="drag-close-btn"
               onClick={() => {
                 setPinnedQrUrl(null);
@@ -3011,6 +3053,13 @@ export default function HomePage() {
               ✕
             </button>
           </div>
+          {isPinnedHidden ? (
+            <button type="button" className="floating-qr-hidden" onClick={() => setIsPinnedHidden(false)}>
+              <span aria-hidden="true">🙈</span>
+              <strong>QR을 잠시 가렸어요</strong>
+              <span>누르면 다시 보여요 · 이미 들어온 학생은 그대로 볼 수 있어요</span>
+            </button>
+          ) : (
           <div className="floating-qr-body">
             <img
               src={`/api/qr?size=900&margin=10&data=${encodeURIComponent(pinnedQrUrl)}`}
@@ -3035,6 +3084,7 @@ export default function HomePage() {
               ) : null}
             </div>
           </div>
+          )}
         </div>
       )}
     </main>
