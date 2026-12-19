@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { domainToUnicode } from "node:url";
+import { toDisplayUrl } from "@/lib/display-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getOrCreateDeviceId, setDeviceCookie } from "@/lib/device-cookie";
 import { generateSlug, isReservedSlug, normalizeSlug } from "@/lib/slug";
@@ -30,21 +30,6 @@ type CreateLinkPayload = {
 const MAX_URL_LENGTH = 2048;
 const MAX_BODY_BYTES = 64 * 1024;
 
-function toDisplayUrl(shortUrl: string) {
-  try {
-    const parsed = new URL(shortUrl);
-    const unicodeHost = domainToUnicode(parsed.hostname) || parsed.hostname;
-    let pathname = parsed.pathname;
-    try {
-      pathname = decodeURIComponent(pathname);
-    } catch {
-      // 인코딩 해제가 안 되면 원본 경로를 그대로 보여줍니다.
-    }
-    return `${parsed.protocol}//${unicodeHost}${parsed.port ? `:${parsed.port}` : ""}${pathname}${parsed.search}${parsed.hash}`;
-  } catch {
-    return shortUrl;
-  }
-}
 
 // 링크 묶음 항목을 검증해 jsonb에 저장할 형태로 만듭니다. 문제가 있으면 에러 메시지를 반환합니다.
 function buildBundlePayload(title: string | undefined, items: BundleItemPayload[]) {
