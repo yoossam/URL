@@ -3031,7 +3031,7 @@ export default function HomePage() {
               <span className="drag-dot"></span>
               <span className="drag-dot"></span>
             </div>
-            <span className="drag-title">📌 QR 고정 플로팅</span>
+            <span className="drag-title">📌 고정 QR</span>
             <button
               type="button"
               className="drag-hide-btn"
