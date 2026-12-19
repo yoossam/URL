@@ -15,6 +15,13 @@ if (typeof document !== "undefined") {
   }, true);
 }
 
+/** 이 창이 맨 위(문서에서 마지막) 창인가 — 창이 없으면(아직 안 그려짐) 참 */
+export function isTopDialog(el: HTMLElement | null) {
+  if (!el) return true;
+  const top = topDialog();
+  return !top || top === el;
+}
+
 function topDialog() {
   const dialogs = document.querySelectorAll<HTMLElement>('[aria-modal="true"]');
   return dialogs.length ? dialogs[dialogs.length - 1] : null;
@@ -24,7 +31,9 @@ export function useDialogFocus(open: boolean, ref: RefObject<HTMLElement | null>
   useEffect(() => {
     if (!open) return;
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const opener = active && !active.closest('[aria-modal="true"]') ? active : lastOutside;
+    // 연 단추: 이 창 밖의 지금 초점(아래 창 안의 'QR 크게 보기' 단추도 됨). 창 안 칸이 autoFocus 로 먼저 가져갔으면 창 밖 마지막 초점
+    const inThis = active && ref.current ? ref.current.contains(active) : Boolean(active?.closest('[aria-modal="true"]'));
+    const opener = active && !inThis && active !== document.body ? active : lastOutside;
     const frame = window.requestAnimationFrame(() => {
       const dialog = ref.current;
       if (dialog && !dialog.contains(document.activeElement)) dialog.querySelector<HTMLElement>(FOCUSABLE)?.focus();

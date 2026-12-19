@@ -2878,6 +2878,13 @@ summary:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
   .row-stage,
   .row-move,
   .list-more { min-height: 44px; }
-  .drag-close-btn { width: 36px; height: 36px; font-size: 0.85rem; }
+  .drag-close-btn { font-size: 0.85rem; }
   .present-goal-banner button { min-height: 44px; }
+}
+
+/* 2026-12-19 재채점 #4·#5: 빈 결과 주소 대비 · 접기/펼치기·떠 있는 QR 닫기 터치 44px */
+.stage-link.is-placeholder { color: #55627d; }
+@media (max-width: 640px) {
+  .list-collapse-toggle { min-height: 44px; padding: 0 16px; }
+  .drag-close-btn { width: 44px; height: 44px; }
 }

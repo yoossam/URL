@@ -519,7 +519,7 @@ export default function AdminPage() {
           <div className="banner-card">
             <span className="banner-label">전체</span>
             <strong>{links.length}</strong>
-            <span className="banner-subtext">현재 DB 보관 건수</span>
+            <span className="banner-subtext">현재 보관 중인 링크 수</span>
           </div>
           <div className="banner-card">
             <span className="banner-label">활성 링크 수</span>
