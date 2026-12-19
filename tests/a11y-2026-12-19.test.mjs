@@ -35,3 +35,15 @@ test('교사에게 낯선 말(AOT·DB) 없음, 관리자 로그인은 누르는 
   assert.match(admin, /disabled=\{isLoggingIn\}/);
   assert.match(admin, /aria-label="링크 검색"/);
 });
+
+test('재채점 2차: 겹친 창 Esc 는 맨 위만, 항상 위에 창 대비·이름, 접기/닫기 44px', async () => {
+  const hook = await readFile(new URL('../app/use-dialog-focus.ts', import.meta.url), 'utf8');
+  assert.match(hook, /export function isTopDialog/);
+  assert.match(page, /event\.key === "Escape" && isTopDialog\(savedLinkModalRef\.current\)/);
+  assert.match(page, /event\.key === "Escape" && isTopDialog\(savedQrModalRef\.current\)/);
+  assert.doesNotMatch(page, /샘링크 AOT/);
+  assert.doesNotMatch(page, /color:#16a34a/);
+  assert.doesNotMatch(admin, /DB 보관/);
+  assert.match(css, /\.list-collapse-toggle \{ min-height: 44px; padding: 0 16px; \}/);
+  assert.match(css, /\.drag-close-btn \{ width: 44px; height: 44px; \}/);
+});

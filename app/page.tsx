@@ -4,7 +4,7 @@ import Image from "next/image";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AccountBar, startAccountConnect } from "./account-bar";
 import { RetryingQrImage } from "./qr-image";
-import { useDialogFocus } from "./use-dialog-focus";
+import { isTopDialog, useDialogFocus } from "./use-dialog-focus";
 import { planFolderSync, rebaseFolders, sanitizeFolders, type LinkFolder as SyncedFolder } from "@/lib/link-folders";
 import { parseUserUrl } from "@/lib/user-url";
 import { addImportedItems, BUNDLE_MAX_ITEMS, importableLinks } from "@/lib/bundle-items";
@@ -564,7 +564,7 @@ export default function HomePage() {
         card.style.cssText = "background:white;border-radius:16px;padding:12px;box-shadow:0 4px 16px rgba(79,108,251,0.08);border:1px solid rgba(79,108,251,0.12);display:flex;flex-direction:column;align-items:center;width:100%;height:100%;box-sizing:border-box;gap:8px;";
         const title = pipWindow.document.createElement("div");
         title.style.cssText = "font-size:11px;font-weight:800;color:#4F46E5;flex-shrink:0;";
-        title.textContent = "🖥️ 샘링크 AOT";
+        title.textContent = "🖥️ 샘링크 항상 위에";
         const imageBox = pipWindow.document.createElement("div");
         imageBox.style.cssText = "flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;";
         const qrImage = pipWindow.document.createElement("img");
@@ -577,7 +577,7 @@ export default function HomePage() {
         label.textContent = shortLabel;
         const liveCount = pipWindow.document.createElement("div");
         liveCount.dataset.liveCount = "true";
-        liveCount.style.cssText = "font-size:11px;font-weight:800;color:#16a34a;flex-shrink:0;";
+        liveCount.style.cssText = "font-size:11px;font-weight:800;color:#15803d;flex-shrink:0;";
         liveCount.textContent = "👥 최근 5분 접속 확인 중...";
         card.append(title, imageBox, label, liveCount);
         container.appendChild(card);
@@ -1108,7 +1108,7 @@ export default function HomePage() {
     if (!isSavedQrOpen) return;
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && isTopDialog(savedQrModalRef.current)) {
         setIsSavedQrOpen(false);
       }
     }
@@ -1121,7 +1121,8 @@ export default function HomePage() {
     if (!selectedSavedSlug) return;
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
+      // 위에 QR 창이 겹쳐 있으면 Esc 는 QR 만 닫는다(2026-12-19 재채점 #3)
+      if (event.key === "Escape" && isTopDialog(savedLinkModalRef.current)) {
         setSelectedSavedSlug(null);
       }
     }
