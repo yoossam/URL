@@ -2855,3 +2855,29 @@ body { height: auto; overflow: visible; }
 .storage-prompt-actions .qr-open, .storage-prompt-actions .qr-save { width: 100%; height: 48px; font-size: 1rem; }
 .storage-prompt-cancel { justify-self: center; padding: 6px 12px; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
 .saved-link-row.is-unavailable .saved-link-item:disabled { opacity: 1; cursor: default; }
+
+/* ── 2026-12-19 접근성 점검(화면 점검 #2·#4·#5) ──
+   키보드 초점 링을 모든 조작 요소에 · 글자 대비 WCAG AA(4.5:1) · 휴대폰 터치 크기 44px.
+   다크 모드는 넣지 않는다(수업 화면·QR 은 밝은 바탕이 기준 — 결정 사항). */
+.brand-heading { margin: 0; font-size: inherit; line-height: 0; }
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.mini-button.danger { background: #dc2626; }
+.site-footer { color: #55627d; }
+.saved-link-title.is-empty { color: #55627d !important; }
+.floating-qr-count { color: #15803d; }
+.present-goal-banner { background: #15803d; }
+@media (max-width: 640px) {
+  .account-bar-action,
+  .panel-home .col-side .account-bar-action,
+  .row-copy,
+  .row-stage,
+  .row-move,
+  .list-more { min-height: 44px; }
+  .drag-close-btn { width: 36px; height: 36px; font-size: 0.85rem; }
+  .present-goal-banner button { min-height: 44px; }
+}
