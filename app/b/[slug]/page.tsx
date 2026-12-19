@@ -5,6 +5,7 @@ import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decodeSlugParam } from "@/lib/slug";
 import { lookupLinkGuarded } from "@/lib/link-lookup";
+import { BundleNow, BundleItem } from "./bundle-now";
 
 export const dynamic = "force-dynamic";
 
@@ -102,7 +103,7 @@ export default async function BundlePage({ params }: PageProps) {
       <section className="bundle-card">
         <p className="bundle-kicker">샘링크 · 링크 묶음</p>
         <h1 className="bundle-title">{title}</h1>
-        <div className="bundle-list">
+        <BundleNow key={bundle.slug} slug={bundle.slug} count={items.length}>
           {items.map((item, index) => {
             let hostLabel = "";
             let safeHref = "#";
@@ -115,25 +116,16 @@ export default async function BundlePage({ params }: PageProps) {
               hostLabel = "";
             }
             return (
-              <a
-                className="bundle-item"
+              <BundleItem
                 key={`${item.url}-${index}`}
                 href={safeHref}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <span className="bundle-item-index">{index + 1}</span>
-                <span className="bundle-item-body">
-                  <strong>{item.label?.trim() || hostLabel || `링크 ${index + 1}`}</strong>
-                  {hostLabel ? <span className="bundle-item-host">{hostLabel}</span> : null}
-                </span>
-                <span className="bundle-item-arrow" aria-hidden="true">
-                  →
-                </span>
-              </a>
+                step={index + 1}
+                label={item.label?.trim() || hostLabel || `링크 ${index + 1}`}
+                host={hostLabel}
+              />
             );
           })}
-        </div>
+        </BundleNow>
         <p className="bundle-footer">
           샘링크 · 샘링크.kr ·{" "}
           <a
