@@ -8,6 +8,7 @@ export default function HomeLink() {
       style={{
         display: "inline-flex",
         alignItems: "center",
+        justifyContent: "center",
         justifySelf: "center",
         minHeight: 44,
         background: "var(--brand-strong)",
