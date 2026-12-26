@@ -8,6 +8,7 @@ import { isTopDialog, useDialogFocus } from "./use-dialog-focus";
 import { planFolderSync, rebaseFolders, sanitizeFolders, type LinkFolder as SyncedFolder } from "@/lib/link-folders";
 import { parseUserUrl } from "@/lib/user-url";
 import { addImportedItems, BUNDLE_MAX_ITEMS, importableLinks } from "@/lib/bundle-items";
+import { copyTextToClipboard } from "@/lib/clipboard";
 
 type CreateResult = {
   shortUrl: string;
@@ -17,6 +18,8 @@ type CreateResult = {
   expiresAt?: string;
   retentionPeriod?: string;
   isBundle?: boolean;
+  label?: string;
+  bundleTitle?: string;
   /** 연결된 채 만들었는데 계정에 못 넣음(이번 화면에서만 안내, 저장하지 않음) */
   accountSaveFailed?: boolean;
 };
@@ -54,6 +57,7 @@ type MyLink = {
   createdAt: string;
   isBundle?: boolean;
   label?: string;
+  clickCount?: number;
   isOwner?: boolean;
 };
 
@@ -96,6 +100,7 @@ type MergedLink = {
   isActive?: boolean;
   sortAt?: string;
   isBundle?: boolean;
+  clickCount?: number;
   isOwner?: boolean;
 };
 
@@ -490,11 +495,20 @@ export default function HomePage() {
 
   async function copyLinkUrl(link: MergedLink) {
     const url = link.displayShortUrl ?? link.shortUrl;
-    try {
-      await navigator.clipboard.writeText(url);
+    if (await copyTextToClipboard(url)) {
       setToastMessage("복사했어요");
-    } catch {
+    } else {
       setToastMessage("복사하지 못했어요. 주소를 직접 선택해 복사해 주세요.");
+    }
+  }
+
+  function openPresentView(slug: string) {
+    // "noopener" 를 넘기면 잘 열려도 늘 null 이 돌아와 차단된 것으로 잘못 안다. 우리 화면이라 열고 나서 끊는다.
+    const opened = window.open(`/present/${encodeURIComponent(slug)}`, "_blank");
+    if (opened) {
+      opened.opener = null;
+    } else {
+      setToastMessage("새 창이 차단되었어요. 팝업 허용 후 다시 시도해 주세요.");
     }
   }
 
@@ -638,6 +652,7 @@ export default function HomePage() {
       }
     } catch (e) {
       console.error("Document PiP 실패:", e);
+      setToastMessage("이 화면에서는 '항상 위에'를 쓸 수 없어요. '화면에 고정'이나 새 탭에서 이용해 주세요.");
     }
   };
 
@@ -655,7 +670,9 @@ export default function HomePage() {
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest(".drag-handle")) {
+    const target = e.target as HTMLElement;
+    if (target.closest("button")) return;
+    if (target.closest(".drag-handle")) {
       setIsDragging(true);
       setDragStart({ x: e.clientX - position.x, y: e.clientY - position.y });
       e.preventDefault();
@@ -663,7 +680,9 @@ export default function HomePage() {
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    if ((e.target as HTMLElement).closest(".drag-handle")) {
+    const target = e.target as HTMLElement;
+    if (target.closest("button")) return;
+    if (target.closest(".drag-handle")) {
       const touch = e.touches[0];
       setIsDragging(true);
       setDragStart({ x: touch.clientX - position.x, y: touch.clientY - position.y });
@@ -779,7 +798,8 @@ export default function HomePage() {
         existing.expiresAt = link.expiresAt ?? existing.expiresAt;
         existing.isActive = link.isActive;
         existing.isBundle = link.isBundle ?? existing.isBundle;
-        existing.label = existing.label ?? link.label;
+        existing.label = link.label ?? existing.label;
+        existing.clickCount = link.clickCount ?? existing.clickCount;
         existing.isOwner = link.isOwner;
       } else {
         map.set(link.slug, {
@@ -792,6 +812,7 @@ export default function HomePage() {
           sortAt: link.createdAt,
           isBundle: link.isBundle,
           label: link.label,
+          clickCount: link.clickCount,
           isOwner: link.isOwner,
         });
       }
@@ -854,7 +875,7 @@ export default function HomePage() {
         return (Number.isFinite(ea) ? ea : Infinity) - (Number.isFinite(eb) ? eb : Infinity);
       }
       if (listSort === "visits") {
-        return (savedLinkStats[b.slug]?.clickCount ?? 0) - (savedLinkStats[a.slug]?.clickCount ?? 0);
+        return (savedLinkStats[b.slug]?.clickCount ?? b.clickCount ?? 0) - (savedLinkStats[a.slug]?.clickCount ?? a.clickCount ?? 0);
       }
       return new Date(b.sortAt ?? 0).getTime() - new Date(a.sortAt ?? 0).getTime();
     });
@@ -1045,6 +1066,10 @@ export default function HomePage() {
           setLinkFolders(saved);
           writeLinkFolders(saved);
         }
+      } else if (response.status === 401) {
+        folderSyncReady.current = false;
+        setIsAccountConnected(false);
+        setFolderNotice("아지트 계정 연결이 풀렸어요. 다시 연결하면 폴더가 이어서 저장돼요.");
       } else if (response.status === 409 && data?.accountChanged) {
         setFolderPullTick((tick) => tick + 1);
       } else if (response.status === 409 && data && typeof data.version === "number") {
@@ -1067,7 +1092,8 @@ export default function HomePage() {
     }
     if (gen !== folderSyncGen.current) return;
     if (folderSaveAgain.current) void flushFolders(attempt + 1);
-    else if (retryLater) window.setTimeout(() => void flushFolders(attempt + 1), 5000);
+    else if (retryLater && attempt < 3) window.setTimeout(() => void flushFolders(attempt + 1), 5000);
+    else if (retryLater) setFolderNotice("폴더를 계정에 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
   }
 
   // 폴더를 만들거나 옮기면 잠시 뒤 계정에도 저장한다.
@@ -1529,24 +1555,20 @@ export default function HomePage() {
   async function handleCopy() {
     if (!resultUrl) return;
 
-    try {
-      await navigator.clipboard.writeText(resultUrl);
+    if (await copyTextToClipboard(resultUrl)) {
       setCopyLabel("복사됨");
       window.setTimeout(() => setCopyLabel("복사"), 1600);
-    } catch {
+    } else {
       setCopyLabel("실패");
       window.setTimeout(() => setCopyLabel("복사"), 1600);
     }
   }
 
   async function copySavedLink(url: string) {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopyLabel("복사됨");
-      window.setTimeout(() => setCopyLabel("복사"), 1600);
-    } catch {
-      setCopyLabel("실패");
-      window.setTimeout(() => setCopyLabel("복사"), 1600);
+    if (await copyTextToClipboard(url)) {
+      setToastMessage("복사했어요");
+    } else {
+      setToastMessage("복사하지 못했어요. 주소를 직접 선택해 복사해 주세요.");
     }
   }
 
@@ -1567,6 +1589,7 @@ export default function HomePage() {
       destination: link.destination,
       expiresAt: stats?.expiresAt ?? link.expiresAt ?? undefined,
       isBundle: link.isBundle,
+      label: link.label,
     };
     setResult(next);
     setStageSource("list");
@@ -1635,11 +1658,24 @@ export default function HomePage() {
       setExtendNotice(data.error ?? "별명을 저장하지 못했습니다.");
       return;
     }
+    const nextLabel = label || undefined;
     const updated = savedLinks.map((link) =>
-      link.slug === slug ? { ...link, label: label || undefined } : link,
+      link.slug === slug ? { ...link, label: nextLabel } : link,
     );
     setSavedLinks(updated);
     writeSavedLinks(updated);
+    setMyLinks((current) =>
+      current.map((link) => (link.slug === slug ? { ...link, label: nextLabel } : link)),
+    );
+    if (result?.slug === slug) {
+      const nextResult = { ...result, label: nextLabel };
+      setResult(nextResult);
+      try {
+        window.localStorage.setItem(LAST_RESULT_KEY, JSON.stringify({ ...nextResult, accountSaveFailed: undefined }));
+      } catch {
+        // 저장이 막혀도 화면은 갱신됩니다.
+      }
+    }
     setIsEditingLabel(false);
   }
 
@@ -1750,20 +1786,26 @@ export default function HomePage() {
     }
   }
 
-  function removeSavedLinkLocally(slug: string) {
+  function removeSavedLinkLocally(slug: string, options?: { hide?: boolean }) {
     const filtered = savedLinks.filter((link) => link.slug !== slug);
     setSavedLinks(filtered);
     writeSavedLinks(filtered);
-    // 서버 기록으로 목록에 다시 나타나지 않도록 숨김 목록에도 기억합니다.
-    const nextHidden = hiddenSlugs.includes(slug) ? hiddenSlugs : [...hiddenSlugs, slug];
-    setHiddenSlugs(nextHidden);
-    writeHiddenSlugs(nextHidden);
+    // 서버 기록으로 목록에 다시 나타나지 않도록 숨김 목록에도 기억합니다(서버에서 완전 삭제한 경우는 제외).
+    if (options?.hide !== false) {
+      const nextHidden = hiddenSlugs.includes(slug) ? hiddenSlugs : [...hiddenSlugs, slug];
+      setHiddenSlugs(nextHidden);
+      writeHiddenSlugs(nextHidden);
+    }
     if (selectedSavedSlug === slug) {
       setSelectedSavedSlug(null);
     }
     if (result?.slug === slug) {
       setResult(null);
       window.localStorage.removeItem(LAST_RESULT_KEY);
+    }
+    if (pinnedSlug === slug) {
+      setPinnedQrUrl(null);
+      setPinnedSlug(null);
     }
     setPendingDeleteSlug(null);
   }
@@ -1777,7 +1819,7 @@ export default function HomePage() {
       });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "링크를 완전히 삭제하지 못했습니다.");
-      removeSavedLinkLocally(slug);
+      removeSavedLinkLocally(slug, { hide: false });
       setMyLinks((current) => current.filter((link) => link.slug !== slug));
     } catch (caught) {
       setDeleteError(caught instanceof Error ? caught.message : "링크를 완전히 삭제하지 못했습니다.");
@@ -1903,7 +1945,7 @@ export default function HomePage() {
               <span className="expiry-badge urgent">만료 · {getGraceDaysLeft(effectiveExpiresAt)}일 내 복구 가능</span>
             ) : null}
             {dday ? <span className={dday.urgent ? "expiry-badge urgent" : "expiry-badge"}>{dday.text}</span> : null}
-            <span>클릭 {statsForLink?.clickCount ?? 0}</span>
+            <span>클릭 {statsForLink?.clickCount ?? link.clickCount ?? 0}</span>
             <span className="saved-link-recent">최근 5분 {statsForLink?.recentVisitors ?? 0}</span>
           </div>
         </button>
@@ -2335,6 +2377,9 @@ export default function HomePage() {
                 {result.expiresAt ? (
                   <span className="stage-expiry">{formatDateTime(result.expiresAt)}까지</span>
                 ) : null}
+                {(result.label || result.bundleTitle) ? (
+                  <p className="stage-title">{result.label || result.bundleTitle}</p>
+                ) : null}
               </div>
               <div className="stage-link-row">
                 <a className="stage-link" href={result.shortUrl} target="_blank" rel="noreferrer">
@@ -2357,7 +2402,7 @@ export default function HomePage() {
                   <button
                     className="qr-save"
                     type="button"
-                    onClick={() => window.open(`/present/${encodeURIComponent(result.slug)}`, "_blank")}
+                    onClick={() => openPresentView(result.slug)}
                     title="프로젝터·전자칠판용 전체화면으로 큰 QR과 주소, 실시간 입장 인원을 보여줍니다."
                   >
                     🎬 발표 모드
@@ -2714,7 +2759,7 @@ export default function HomePage() {
                 className="mini-button"
                 type="button"
                 onClick={() => {
-                  if (result) window.open(`/present/${encodeURIComponent(result.slug)}`, "_blank");
+                  if (result) openPresentView(result.slug);
                 }}
                 title="프로젝터·전자칠판용 전체화면으로 큰 QR과 주소, 실시간 입장 인원을 보여줍니다."
               >
@@ -2881,9 +2926,7 @@ export default function HomePage() {
                 <button
                   className="mini-button"
                   type="button"
-                  onClick={() =>
-                    window.open(`/present/${encodeURIComponent(selectedSavedLink.slug)}`, "_blank")
-                  }
+                  onClick={() => openPresentView(selectedSavedLink.slug)}
                   title="프로젝터·전자칠판용 전체화면으로 큰 QR과 주소, 실시간 입장 인원을 보여줍니다."
                 >
                   🎬 발표 모드

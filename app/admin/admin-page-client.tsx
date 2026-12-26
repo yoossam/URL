@@ -291,6 +291,10 @@ export default function AdminPage() {
 
       const data = (await response.json()) as { error?: string };
       if (!response.ok) {
+        if (response.status === 401) {
+          setSession(null);
+          window.localStorage.removeItem(ADMIN_SESSION_KEY);
+        }
         throw new Error(data.error ?? "작업을 완료하지 못했습니다.");
       }
 
@@ -324,6 +328,10 @@ export default function AdminPage() {
 
       const data = (await response.json()) as { error?: string; deleted?: number };
       if (!response.ok) {
+        if (response.status === 401) {
+          setSession(null);
+          window.localStorage.removeItem(ADMIN_SESSION_KEY);
+        }
         throw new Error(data.error ?? "선택한 링크를 삭제하지 못했습니다.");
       }
 
