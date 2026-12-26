@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
 
     const { data, error } = await admin
       .from("short_links")
-      .select("id, slug, destination, expires_at, is_active, created_at, bundle_items, display_label, created_by")
+      .select("id, slug, destination, expires_at, is_active, created_at, bundle_items, display_label, created_by, click_count")
       .in("id", accessibleIds.length ? accessibleIds : [-1])
       .order("created_at", { ascending: false })
       .limit(1000);
@@ -30,6 +30,8 @@ export async function GET(request: NextRequest) {
     const baseUrl = getBaseUrl(request);
     const links = (data ?? []).map((link) => {
       const shortUrl = `${baseUrl}/${encodeURIComponent(link.slug)}`;
+      const bundle = link.bundle_items as { title?: unknown } | null;
+      const bundleTitle = typeof bundle?.title === "string" ? bundle.title.trim() : "";
       return {
         slug: link.slug,
         destination: link.destination,
@@ -39,7 +41,8 @@ export async function GET(request: NextRequest) {
         isActive: link.is_active,
         createdAt: link.created_at,
         isBundle: Boolean(link.bundle_items),
-        label: link.display_label ?? undefined,
+        label: link.display_label ?? (bundleTitle || undefined),
+        clickCount: link.click_count ?? 0,
         isOwner: link.created_by === deviceId || accountAccess.get(link.id) === true,
       };
     });
